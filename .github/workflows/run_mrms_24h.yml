@@ -1,0 +1,45 @@
+name: Run MRMS 24h Rainfall
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-mrms-24h:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install System Libraries (eccodes & GDAL)
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y libeccodes-dev libproj-dev proj-bin libgeos-dev
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests numpy pandas xarray cfgrib eccodes geopandas shapely pyproj rtree fiona matplotlib cartopy
+
+      - name: Run MRMS 24h Rainfall Script
+        run: python run_mrms_24h.py
+
+      - name: Commit and Push MRMS Outputs
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add web_images/mrms_24h_latest.png web_images/mrms_24h_watersheds.csv
+          if ! git diff --staged --quiet; then
+            git commit -m "Auto-update MRMS 24h rainfall [skip ci]"
+            git pull --rebase origin main
+            git push
+          fi
